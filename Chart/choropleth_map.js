@@ -72,7 +72,17 @@ function mapColor(value, min, max) {
 window.renderChoroplethMap = function (data) {
   const { G20 } = window;
   const svg = G20.clear('#mapChart');
-  const [width, height] = G20.size(svg);
+
+  // Fixed design size; the viewBox scales it to fit the container
+  const width = 800;
+  const height = 640;
+  svg.setAttribute('viewBox', `0 0 ${width} ${height}`);
+  svg.setAttribute('preserveAspectRatio', 'xMidYMid meet');
+  svg.removeAttribute('width');
+  svg.removeAttribute('height');
+  svg.style.width = '100%';
+  svg.style.height = 'auto';
+  svg.style.display = 'block';
 
   const yearInput = document.querySelector('#q2Year');
   const userSelect = document.querySelector('#q2Select');
