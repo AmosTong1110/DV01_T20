@@ -3,6 +3,22 @@
 
 window.renderMultiLineChart = (function () {
   let activeFilter = 'top5'; // 'top5', 'lowest5', or 'all'
+  let lastData = null;
+  let lastMobile = null;
+  let resizeTimer;
+
+  const MOBILE_BREAKPOINT = 550;
+
+  // Re-render only when the container crosses the mobile/desktop breakpoint
+  window.addEventListener('resize', () => {
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(() => {
+      const svgEl = document.querySelector('#lineChart');
+      if (!lastData || !svgEl || !svgEl.parentElement) return;
+      const nowMobile = svgEl.parentElement.clientWidth < MOBILE_BREAKPOINT;
+      if (nowMobile !== lastMobile) window.renderMultiLineChart(lastData);
+    }, 150);
+  });
 
   const TOP_5_USERS = [
     'Car driver',
@@ -49,8 +65,29 @@ window.renderMultiLineChart = (function () {
   return function (data) {
     const { G20 } = window;
     const svg = G20.clear('#lineChart');
-    const [width, height] = G20.size(svg);
-    const isMobile = width < 550;
+
+    // Pick the layout from the real container width, then draw in a fixed design size.
+    // The viewBox scales that design size to fit the container.
+    const containerWidth = (svg.parentElement && svg.parentElement.clientWidth) || G20.size(svg)[0];
+    const isMobile = containerWidth < MOBILE_BREAKPOINT;
+    const width = isMobile ? 400 : 820;
+    const height = isMobile ? 420 : 500;
+    svg.setAttribute('viewBox', `0 0 ${width} ${height}`);
+    svg.setAttribute('preserveAspectRatio', 'xMidYMid meet');
+    svg.removeAttribute('width');
+    svg.removeAttribute('height');
+    svg.style.width = '100%';
+    svg.style.height = 'auto';
+    svg.style.display = 'block';
+
+    lastData = data;
+    lastMobile = isMobile;
+
+    // Tooltip helper: converts SVG coordinates to screen pixels so tooltips stay on target when the chart scales
+    const tip = (html, svgX, svgY) => {
+      const scale = svg.getBoundingClientRect().width / width || 1;
+      G20.tooltip(svg, html, svgX * scale, svgY * scale);
+    };
 
     const margin = isMobile
       ? { left: 46, right: 18, top: 40, bottom: 36 }
@@ -191,7 +228,7 @@ window.renderMultiLineChart = (function () {
       textNode.textContent = milestone.badge;
 
       const showMilestoneTip = () => {
-        G20.tooltip(svg, milestone.tooltip, mx, margin.top + 10);
+        tip(milestone.tooltip, mx, margin.top + 10);
       };
       badgeG.addEventListener('mouseenter', showMilestoneTip);
       badgeG.addEventListener('click', showMilestoneTip);
@@ -275,8 +312,7 @@ window.renderMultiLineChart = (function () {
         }, dotsGroup);
 
         const showDotTip = () => {
-          G20.tooltip(
-            svg,
+          tip(
             `<strong>${G20.escape(user)}</strong><br>Year: ${year}<br>Hospitalisations: <strong>${G20.format(count)}</strong><br><small style="color:#cbd5e1">${changeText}</small>${note}`,
             point[0],
             point[1]
