@@ -7,7 +7,6 @@ window.renderAgeShareHeatmap = (function () {
     cachedData = data || cachedData;
     if (!cachedData) return;
 
-    // Read the selected sex and set up counts for each year and age group
     const selectedSex = document.querySelector('#q5Sex').value;
     const visibleYears = G20.YEARS;
     const svg = G20.clear('#heatmapChart');
@@ -15,30 +14,40 @@ window.renderAgeShareHeatmap = (function () {
     const margin = { left: 66, right: 22, top: 56, bottom: 110 };
     const yearIndexes = new Map(G20.YEARS.map((year, index) => [year, index]));
     const ageIndexes = new Map(G20.AGE_ORDER.map((age, index) => [age, index]));
-    const counts = G20.YEARS.map(() => G20.AGE_ORDER.map(() => 0));
 
-    // Add counts for the selected sex, or both sexes when All is selected
-    cachedData.forEach(row => {
-      if (row.Sex !== 'Male' && row.Sex !== 'Female') return;
-      if (selectedSex !== 'All' && row.Sex !== selectedSex) return;
-      const yearIndex = yearIndexes.get(Number(row['Calendar year']));
-      const ageIndex = ageIndexes.get(row['Age group']);
-      if (yearIndex === undefined || ageIndex === undefined) return;
-      counts[yearIndex][ageIndex] += G20.number(row['Sum(Hospitalisations)']);
+    // Build counts and shares for a given sex filter
+    const buildCounts = sex => {
+      const grid = G20.YEARS.map(() => G20.AGE_ORDER.map(() => 0));
+      cachedData.forEach(row => {
+        if (row.Sex !== 'Male' && row.Sex !== 'Female') return;
+        if (sex !== 'All' && row.Sex !== sex) return;
+        const yearIndex = yearIndexes.get(Number(row['Calendar year']));
+        const ageIndex = ageIndexes.get(row['Age group']);
+        if (yearIndex === undefined || ageIndex === undefined) return;
+        grid[yearIndex][ageIndex] += G20.number(row['Sum(Hospitalisations)']);
+      });
+      return grid;
+    };
+    const buildShares = grid => grid.map(yearCounts => {
+      const total = yearCounts.reduce((sum, count) => sum + count, 0);
+      return yearCounts.map(count => total ? count / total * 100 : 0);
     });
 
-    // Calculate each age group's share of that year's total
-    const totals = counts.map(yearCounts => yearCounts.reduce((sum, count) => sum + count, 0));
-    const shares = counts.map((yearCounts, yearIndex) =>
-      yearCounts.map(count => totals[yearIndex] ? count / totals[yearIndex] * 100 : 0)
-    );
+    const counts = buildCounts(selectedSex);
+    const shares = buildShares(counts);
 
-    // Size the cells and keep the colour scale the same when the filter changes
+    // Derive the colour domain from all sex filters so it stays fixed when the filter changes
+    const allShares = ['All', 'Male', 'Female'].flatMap(sex => buildShares(buildCounts(sex)).flat());
+    const domainMin = Math.floor(Math.min(...allShares));
+    const domainMax = Math.max(domainMin + 2, Math.ceil(Math.max(...allShares)));
+    const formatTick = value => `${Number.isInteger(value) ? value : value.toFixed(1)}%`;
+
+    // Size the cells
     const cellWidth = (width - margin.left - margin.right) / G20.AGE_ORDER.length;
     const plotHeight = height - margin.top - margin.bottom;
     const cellHeight = Math.min(36, plotHeight / visibleYears.length);
     const plotTop = margin.top + (plotHeight - cellHeight * visibleYears.length) / 2;
-    const color = d3.scaleSequential(d3.interpolateViridis).domain([0, 33]);
+    const color = d3.scaleSequential(d3.interpolateViridis).domain([domainMin, domainMax]);
 
     // Add axis labels and prepare the hover outline
     const xTitle = G20.svg('text', {
@@ -94,10 +103,11 @@ window.renderAgeShareHeatmap = (function () {
 
       G20.AGE_ORDER.forEach((age, ageIndex) => {
         const share = shares[yearIndex][ageIndex];
-        const value = Math.max(0, Math.min(33, share));
+        const value = Math.max(domainMin, Math.min(domainMax, share));
         const cellX = margin.left + ageIndex * cellWidth;
         const cellY = y;
         const cellColor = color(value);
+        const textColor = d3.lab(cellColor).l > 60 ? '#17333a' : '#ffffff';
         const cell = G20.svg('rect', {
           x: cellX,
           y: cellY,
@@ -105,7 +115,7 @@ window.renderAgeShareHeatmap = (function () {
           height: cellHeight,
           fill: cellColor,
           stroke: '#ffffff',
-          'stroke-width': 2,
+          'stroke-width': 1,
           class: 'heatmap-cell',
           'aria-label': `${year}, age ${age}: ${G20.percent(share)}, ${G20.format(counts[yearIndex][ageIndex])} hospitalisations`
         }, svg);
@@ -114,7 +124,8 @@ window.renderAgeShareHeatmap = (function () {
           x: cellX + cellWidth / 2,
           y: cellY + cellHeight / 2 + 4,
           'text-anchor': 'middle',
-          fill: '#ffffff',
+          fill: textColor,
+          'pointer-events': 'none',
           class: 'heatmap-cell-label'
         }, svg);
         label.textContent = G20.percent(share);
@@ -149,7 +160,7 @@ window.renderAgeShareHeatmap = (function () {
     // Add colour stops so the legend matches the heat map
     const legendWidth = Math.min(220, width - margin.left - margin.right);
     const legendX = (width - legendWidth) / 2;
-    const legendY = height - 38;
+    const legendY = height - 44;
     const defs = G20.svg('defs', {}, svg);
     const gradient = G20.svg('linearGradient', {
       id: 'q5HeatmapScale',
@@ -160,7 +171,7 @@ window.renderAgeShareHeatmap = (function () {
     }, defs);
     [0, 0.2, 0.4, 0.6, 0.8, 1].forEach(position => G20.svg('stop', {
       offset: `${position * 100}%`,
-      'stop-color': color(position * 33)
+      'stop-color': color(domainMin + position * (domainMax - domainMin))
     }, gradient));
     G20.svg('rect', {
       x: legendX,
@@ -176,25 +187,43 @@ window.renderAgeShareHeatmap = (function () {
       'text-anchor': 'middle',
       class: 'heatmap-legend-label'
     }, svg);
-    legendTitle.textContent = 'Share of hospitalisations';
-    const lowLabel = G20.svg('text', {
-      x: legendX,
-      y: legendY + 25,
-      'text-anchor': 'start',
-      class: 'heatmap-legend-label'
-    }, svg);
-    lowLabel.textContent = '0%';
-    const highLabel = G20.svg('text', {
-      x: legendX + legendWidth,
-      y: legendY + 25,
-      'text-anchor': 'end',
-      class: 'heatmap-legend-label'
-    }, svg);
-    highLabel.textContent = '33%';
+    legendTitle.textContent = 'Share of hospitalisations (continuous scale: dark purple = lower, yellow = higher)';
+
+    // Low / high end labels beside the bar
+    [
+      { text: 'Lower', x: legendX - 8, anchor: 'end' },
+      { text: 'Higher', x: legendX + legendWidth + 8, anchor: 'start' }
+    ].forEach(end => {
+      const endLabel = G20.svg('text', {
+        x: end.x,
+        y: legendY + 9,
+        'text-anchor': end.anchor,
+        class: 'heatmap-legend-label'
+      }, svg);
+      endLabel.textContent = end.text;
+    });
+
+    // Five value ticks along the bar
+    [0, 0.25, 0.5, 0.75, 1].forEach(position => {
+      const tickX = legendX + position * legendWidth;
+      G20.svg('line', {
+        x1: tickX, x2: tickX,
+        y1: legendY + 10, y2: legendY + 15,
+        stroke: '#17333a',
+        'stroke-width': 1
+      }, svg);
+      const tickLabel = G20.svg('text', {
+        x: tickX,
+        y: legendY + 27,
+        'text-anchor': position === 0 ? 'start' : position === 1 ? 'end' : 'middle',
+        class: 'heatmap-legend-label'
+      }, svg);
+      tickLabel.textContent = formatTick(domainMin + position * (domainMax - domainMin));
+    });
 
     // Describe the chart for screen readers
     svg.setAttribute('aria-label',
-      `Heat map of ${selectedSex === 'All' ? 'all-sex' : selectedSex.toLowerCase()} hospitalisation shares by age group and year from ${visibleYears[0]} to ${visibleYears[visibleYears.length - 1]}, with a fixed colour scale from 0 to 33 percent`);
+      `Heat map of ${selectedSex === 'All' ? 'all-sex' : selectedSex.toLowerCase()} hospitalisation shares by age group and year from ${visibleYears[0]} to ${visibleYears[visibleYears.length - 1]}, with a continuous colour scale from ${domainMin} to ${domainMax} percent, where brighter cells mean a higher share`);
 
     // Find the top age group each year and combine matching years
     const leaderRuns = [];
@@ -221,7 +250,7 @@ window.renderAgeShareHeatmap = (function () {
       : `Each percentage is ${selectedSex.toLowerCase()} hospitalisations for the age group ` +
         `divided by total ${selectedSex.toLowerCase()} hospitalisations that year.`;
     document.querySelector('#q5Insight').textContent =
-      `${sexNote} ${leaderNote} The colour scale is fixed from 0% to 33%.`;
+      `${sexNote} ${leaderNote} Colours form a continuous scale from ${domainMin}% to ${domainMax}%: brighter means a higher share.`;
   };
 })();
 
