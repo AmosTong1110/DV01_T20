@@ -10,7 +10,16 @@ window.renderAgeShareHeatmap = (function () {
     const selectedSex = document.querySelector('#q5Sex').value;
     const visibleYears = G20.YEARS;
     const svg = G20.clear('#heatmapChart');
-    const [width, height] = G20.size(svg);
+    // Fixed design size; the viewBox scales it to fit the container
+    const width = 900;
+    const height = 520;
+    svg.setAttribute('viewBox', `0 0 ${width} ${height}`);
+    svg.setAttribute('preserveAspectRatio', 'xMidYMid meet');
+    svg.removeAttribute('width');
+    svg.removeAttribute('height');
+    svg.style.width = '100%';
+    svg.style.height = 'auto';
+    svg.style.display = 'block';
     const margin = { left: 66, right: 22, top: 56, bottom: 110 };
     const yearIndexes = new Map(G20.YEARS.map((year, index) => [year, index]));
     const ageIndexes = new Map(G20.AGE_ORDER.map((age, index) => [age, index]));
@@ -253,4 +262,3 @@ window.renderAgeShareHeatmap = (function () {
       `${sexNote} ${leaderNote} Colours form a continuous scale from ${domainMin}% to ${domainMax}%: brighter means a higher share.`;
   };
 })();
-
