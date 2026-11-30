@@ -2,7 +2,7 @@
 
 A compact, interactive D3 dashboard using three supplied road injury workbooks. The data cover calendar years **2011–2021**, published in **2023**. AIHW supplied the hospital data; BITRE publishes the workbooks on its [Hospitalised Injury page](https://www.bitre.gov.au/resource/road-safety/hospitalised-injury).
 
-**Live website:** [group20-road-injury.vercel.app](https://group20-road-injury.vercel.app/)
+**Live website:** [datavisualgroupprojects.vercel.app](https://datavisualgroupprojects.vercel.app/)
 
 ## Run locally
 
