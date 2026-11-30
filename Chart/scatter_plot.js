@@ -7,10 +7,16 @@
 //
 // How transitions work: the chart is built ONCE (axes, groups). After that, redraws only
 // update the dots, line and label with D3 transitions instead of wiping the SVG. The chart is
-// rebuilt from scratch on the first draw, on resize, or after a "no cases" message.
+// rebuilt from scratch on the first draw, when the layout switches between mobile and desktop,
+// or after a "no cases" message.
+//
+// Responsive: the chart is drawn in a fixed design size (one for mobile, one for desktop) and an
+// SVG viewBox scales it to fit the container.
 
 window.renderScatterPlot = (function () {
-  const margin = { left: 70, right: 40, top: 30, bottom: 62 };
+  const DESKTOP_MARGIN = { left: 70, right: 40, top: 30, bottom: 62 };
+  const MOBILE_MARGIN = { left: 48, right: 16, top: 34, bottom: 78 };
+  const MOBILE_BREAKPOINT = 550;
   const DURATION = 600;
 
   // Remembered between redraws.
@@ -21,7 +27,9 @@ window.renderScatterPlot = (function () {
     x: null,
     y: null,
     overallByAge: new Map(),
-    overallKey: ''
+    overallKey: '',
+    data: null,
+    isMobile: null
   };
 
   const INFO =
@@ -97,11 +105,39 @@ window.renderScatterPlot = (function () {
   // ---------------------------------------------------------------------------
   function render(data) {
     const { G20 } = window;
+    state.data = data;
 
     // Read the controls.
     const svgNode = document.querySelector('#scatterChart');
-    const [width, height] = G20.size(svgNode);
     const svg = d3.select(svgNode);
+
+    // Pick the layout from the real container width, then draw in a fixed design size.
+    // The viewBox scales that design size to fit the container.
+    const containerWidth =
+      (svgNode.parentElement && svgNode.parentElement.clientWidth) || G20.size(svgNode)[0];
+    const isMobile = containerWidth < MOBILE_BREAKPOINT;
+    const width = isMobile ? 400 : 800;
+    const height = isMobile ? 440 : 500;
+    const margin = isMobile ? MOBILE_MARGIN : DESKTOP_MARGIN;
+    state.isMobile = isMobile;
+
+    const applyViewBox = () => {
+      svgNode.setAttribute('viewBox', `0 0 ${width} ${height}`);
+      svgNode.setAttribute('preserveAspectRatio', 'xMidYMid meet');
+      svgNode.removeAttribute('width');
+      svgNode.removeAttribute('height');
+      svgNode.style.width = '100%';
+      svgNode.style.height = 'auto';
+      svgNode.style.display = 'block';
+    };
+    applyViewBox();
+
+    // Tooltip helper: converts SVG coordinates to screen pixels so tooltips stay on target when the chart scales.
+    const tip = (html, svgX, svgY) => {
+      const scale = svgNode.getBoundingClientRect().width / width || 1;
+      G20.tooltip(svgNode, html, svgX * scale, svgY * scale);
+    };
+
     const year = +document.querySelector('#q4Year').value;
     const user = document.querySelector('#q4Select').value;
     const sex = document.querySelector('#q4Sex').value; // All, Male or Female
@@ -114,10 +150,11 @@ window.renderScatterPlot = (function () {
     const info = document.querySelector('#q4InfoTip');
     if (info && !info.dataset.ready) { info.innerHTML = INFO; info.dataset.ready = 'true'; }
 
-    // Build the chart from scratch on the first draw, on resize, or after a message.
+    // Build the chart from scratch on the first draw, when the layout changes, or after a message.
     const rebuild = !state.built || width !== state.width || height !== state.height;
     if (rebuild) {
       G20.clear('#scatterChart');
+      applyViewBox(); // in case clear() reset the size attributes
       state.built = true;
       state.width = width;
       state.height = height;
@@ -147,12 +184,16 @@ window.renderScatterPlot = (function () {
     // Nothing to draw: show a message and rebuild next time.
     if (!shown.length) {
       G20.clear('#scatterChart');
+      applyViewBox();
       state.built = false;
       svg.append('text')
         .attr('x', width / 2)
         .attr('y', height / 2)
         .attr('text-anchor', 'middle')
-        .text(`No cases recorded for ${user.toLowerCase()} (${sexLabel}) in ${year}`);
+        .style('font-size', isMobile ? '13px' : null)
+        .text(isMobile
+          ? `No cases for ${user.toLowerCase()} in ${year}`
+          : `No cases recorded for ${user.toLowerCase()} (${sexLabel}) in ${year}`);
       insight.textContent =
         `No hospitalisations are recorded for ${user.toLowerCase()} (${sexLabel}) in ${year}.`;
       return;
@@ -167,21 +208,33 @@ window.renderScatterPlot = (function () {
 
       svg.append('g').attr('class', 'y-axis').attr('transform', `translate(${margin.left},0)`);
 
-      svg.append('g')
+      const xAxisGroup = svg.append('g')
         .attr('class', 'x-axis')
         .attr('transform', `translate(0,${height - margin.bottom})`)
-        .call(d3.axisBottom(state.x).tickSizeOuter(0))
-        .select('.domain').attr('class', 'axis-line');
+        .call(d3.axisBottom(state.x).tickSizeOuter(0));
+      xAxisGroup.select('.domain').attr('class', 'axis-line');
+
+      // On mobile, tilt the age-group labels so they don't overlap
+      if (isMobile) {
+        xAxisGroup.selectAll('.tick text')
+          .style('font-size', '10px')
+          .attr('text-anchor', 'end')
+          .attr('dx', '-0.5em')
+          .attr('dy', '0.2em')
+          .attr('transform', 'rotate(-45)');
+      }
 
       svg.append('text')
         .attr('x', (margin.left + width - margin.right) / 2)
         .attr('y', height - 8)
         .attr('text-anchor', 'middle')
+        .style('font-size', isMobile ? '12px' : null)
         .text('Age group');
       svg.append('text')
-        .attr('transform', `translate(16,${(margin.top + height - margin.bottom) / 2}) rotate(-90)`)
+        .attr('transform', `translate(${isMobile ? 12 : 16},${(margin.top + height - margin.bottom) / 2}) rotate(-90)`)
         .attr('text-anchor', 'middle')
-        .text('Average stay (days)');
+        .style('font-size', isMobile ? '12px' : null)
+        .text(isMobile ? 'Avg stay (days)' : 'Average stay (days)');
 
       svg.append('path')
         .attr('class', 'overall-line')
@@ -197,6 +250,7 @@ window.renderScatterPlot = (function () {
       key.append('text')
         .attr('x', 38).attr('y', 5)
         .attr('fill', '#e87b45')
+        .style('font-size', isMobile ? '11px' : null)
         .text('All road users (average)');
 
       svg.append('g').attr('class', 'dots');
@@ -205,6 +259,7 @@ window.renderScatterPlot = (function () {
         .attr('class', 'longest-label')
         .attr('fill', '#17232e')
         .style('font-weight', 700)
+        .style('font-size', isMobile ? '11px' : null)
         .style('stroke', '#fff')
         .style('stroke-width', '4px')
         .style('paint-order', 'stroke');
@@ -223,7 +278,7 @@ window.renderScatterPlot = (function () {
 
     const radius = d3.scaleSqrt()
       .domain([0, d3.max(shown, row => row.cases)])
-      .range([5, 18]);
+      .range(isMobile ? [4, 12] : [5, 18]);
 
     const animate = !rebuild && !prefersReducedMotion();
     const t = d3.transition().duration(animate ? DURATION : 0).ease(d3.easeCubicInOut);
@@ -235,6 +290,7 @@ window.renderScatterPlot = (function () {
     (rebuild ? yGroup : yGroup.transition(t)).call(yAxis);
     yGroup.select('.domain').remove();
     yGroup.selectAll('.tick line').attr('class', 'grid-line');
+    if (isMobile) yGroup.selectAll('.tick text').style('font-size', '11px');
 
     // Dashed comparison line. If the set of age groups changed, jump instead of morphing.
     const line = d3.line().x(row => x(row.age)).y(row => y(row.average));
@@ -248,7 +304,7 @@ window.renderScatterPlot = (function () {
     const showTip = (event, row) => {
       const all = state.overallByAge.get(row.age);
       const extra = all ? ` · all road users: ${all.toFixed(1)} days` : '';
-      G20.tooltip(svgNode,
+      tip(
         `${row.age}: ${row.average.toFixed(1)} days · ${G20.format(row.cases)} cases${extra}`,
         state.x(row.age), state.y(row.average));
     };
@@ -266,6 +322,8 @@ window.renderScatterPlot = (function () {
           .attr('tabindex', 0)
           .attr('role', 'img')
           .on('mouseenter focus', showTip)
+          .on('click', showTip)
+          .on('touchstart', showTip, { passive: true })
           .on('mouseleave blur', G20.hideTooltip),
         update => update,
         exit => exit.transition(t).attr('r', 0).remove()
@@ -279,7 +337,7 @@ window.renderScatterPlot = (function () {
 
     // Label on the longest-stay dot (above the dot, with a white outline).
     const longest = d3.greatest(shown, row => row.average);
-    const nearRight = x(longest.age) > width - margin.right - 90;
+    const nearRight = x(longest.age) > width - margin.right - (isMobile ? 120 : 90);
     const label = svg.select('text.longest-label')
       .attr('text-anchor', nearRight ? 'end' : 'middle')
       .text(`Longest: ${longest.age}, ${longest.average.toFixed(1)} days`);
@@ -304,6 +362,19 @@ window.renderScatterPlot = (function () {
       `(${sexLabel}), the <strong>${longest.age}</strong> group has the longest average stay at ` +
       `<strong>${longest.average.toFixed(1)} days</strong>.${compare}${smallNote}`;
   }
+
+  // Re-render only when the container crosses the mobile/desktop breakpoint
+  // (for example when a phone is rotated or the window is resized).
+  let resizeTimer;
+  window.addEventListener('resize', () => {
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(() => {
+      const svgEl = document.querySelector('#scatterChart');
+      if (!state.data || !svgEl || !svgEl.parentElement) return;
+      const nowMobile = svgEl.parentElement.clientWidth < MOBILE_BREAKPOINT;
+      if (nowMobile !== state.isMobile) render(state.data);
+    }, 150);
+  });
 
   return render;
 })();
