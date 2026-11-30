@@ -11,8 +11,11 @@ window.renderAgeShareHeatmap = (function () {
     const visibleYears = G20.YEARS;
     const svg = G20.clear('#heatmapChart');
     // Fixed design size; the viewBox scales it to fit the container
-    const width = 900;
-    const height = 520;
+    // Phones get a narrower design so the cell labels stay readable when scaled down
+    const containerWidth = (svg.parentElement && svg.parentElement.clientWidth) || 900;
+    const isMobile = containerWidth < 550;
+    const width = isMobile ? 400 : 900;
+    const height = isMobile ? 470 : 520;
     svg.setAttribute('viewBox', `0 0 ${width} ${height}`);
     svg.setAttribute('preserveAspectRatio', 'xMidYMid meet');
     svg.removeAttribute('width');
@@ -20,7 +23,11 @@ window.renderAgeShareHeatmap = (function () {
     svg.style.width = '100%';
     svg.style.height = 'auto';
     svg.style.display = 'block';
-    const margin = { left: 66, right: 22, top: 56, bottom: 110 };
+    const margin = isMobile
+      ? { left: 62, right: 4, top: 14, bottom: 116 }
+      : { left: 66, right: 22, top: 56, bottom: 110 };
+    // Phone-only text sizes (desktop keeps the sizes from main.css)
+    const mobileFont = px => (isMobile ? `${px}px` : null);
     const yearIndexes = new Map(G20.YEARS.map((year, index) => [year, index]));
     const ageIndexes = new Map(G20.AGE_ORDER.map((age, index) => [age, index]));
 
@@ -54,7 +61,7 @@ window.renderAgeShareHeatmap = (function () {
     // Size the cells
     const cellWidth = (width - margin.left - margin.right) / G20.AGE_ORDER.length;
     const plotHeight = height - margin.top - margin.bottom;
-    const cellHeight = Math.min(36, plotHeight / visibleYears.length);
+    const cellHeight = Math.min(isMobile ? 31 : 36, plotHeight / visibleYears.length);
     const plotTop = margin.top + (plotHeight - cellHeight * visibleYears.length) / 2;
     const color = d3.scaleSequential(d3.interpolateViridis).domain([domainMin, domainMax]);
 
@@ -66,15 +73,18 @@ window.renderAgeShareHeatmap = (function () {
       class: 'heatmap-axis-title'
     }, svg);
     xTitle.textContent = 'Age group';
+    xTitle.style.fontSize = mobileFont(14);
     const yMidpoint = plotTop + cellHeight * visibleYears.length / 2;
+    const yTitleX = isMobile ? 10 : 16;
     const yTitle = G20.svg('text', {
-      x: 16,
+      x: yTitleX,
       y: yMidpoint,
-      transform: `rotate(-90 16 ${yMidpoint})`,
+      transform: `rotate(-90 ${yTitleX} ${yMidpoint})`,
       'text-anchor': 'middle',
       class: 'heatmap-axis-title'
     }, svg);
     yTitle.textContent = 'Year';
+    yTitle.style.fontSize = mobileFont(14);
 
     const highlight = G20.svg('rect', {
       fill: 'none',
@@ -90,12 +100,12 @@ window.renderAgeShareHeatmap = (function () {
     G20.AGE_ORDER.forEach((age, ageIndex) => {
       const label = G20.svg('text', {
         x: margin.left + (ageIndex + 0.5) * cellWidth,
-        y: height - margin.bottom + 14,
+        y: height - margin.bottom + (isMobile ? 17 : 14),
         'text-anchor': 'middle',
         class: 'heatmap-axis-label'
       }, svg);
       label.textContent = age;
-      label.style.fontSize = `${Math.min(12, Math.max(8, cellWidth * 0.3))}px`;
+      label.style.fontSize = isMobile ? '13px' : `${Math.min(12, Math.max(8, cellWidth * 0.3))}px`;
     });
 
     // Put 2011 at the bottom and 2021 at the top
@@ -109,6 +119,7 @@ window.renderAgeShareHeatmap = (function () {
         class: 'heatmap-axis-label'
       }, svg);
       yearLabel.textContent = year;
+      yearLabel.style.fontSize = mobileFont(13);
 
       G20.AGE_ORDER.forEach((age, ageIndex) => {
         const share = shares[yearIndex][ageIndex];
@@ -137,8 +148,9 @@ window.renderAgeShareHeatmap = (function () {
           'pointer-events': 'none',
           class: 'heatmap-cell-label'
         }, svg);
-        label.textContent = G20.percent(share);
-        label.style.fontSize = `${Math.min(12, Math.max(8, cellWidth * 0.3))}px`;
+        // Phones drop the "%" sign (the legend says the values are %) so a larger font fits
+        label.textContent = isMobile ? share.toFixed(1) : G20.percent(share);
+        label.style.fontSize = isMobile ? '14px' : `${Math.min(12, Math.max(8, cellWidth * 0.3))}px`;
 
         // Show the count and share when a cell is hovered
         const showCellDetails = () => {
@@ -196,7 +208,10 @@ window.renderAgeShareHeatmap = (function () {
       'text-anchor': 'middle',
       class: 'heatmap-legend-label'
     }, svg);
-    legendTitle.textContent = 'Share of hospitalisations (continuous scale: dark purple = lower, yellow = higher)';
+    legendTitle.textContent = isMobile
+      ? 'Share of hospitalisations (%)'
+      : 'Share of hospitalisations (continuous scale: dark purple = lower, yellow = higher)';
+    legendTitle.style.fontSize = mobileFont(13);
 
     // Low / high end labels beside the bar
     [
@@ -210,10 +225,11 @@ window.renderAgeShareHeatmap = (function () {
         class: 'heatmap-legend-label'
       }, svg);
       endLabel.textContent = end.text;
+      endLabel.style.fontSize = mobileFont(13);
     });
 
     // Five value ticks along the bar
-    [0, 0.25, 0.5, 0.75, 1].forEach(position => {
+    (isMobile ? [0, 0.5, 1] : [0, 0.25, 0.5, 0.75, 1]).forEach(position => {
       const tickX = legendX + position * legendWidth;
       G20.svg('line', {
         x1: tickX, x2: tickX,
@@ -228,6 +244,7 @@ window.renderAgeShareHeatmap = (function () {
         class: 'heatmap-legend-label'
       }, svg);
       tickLabel.textContent = formatTick(domainMin + position * (domainMax - domainMin));
+      tickLabel.style.fontSize = mobileFont(12);
     });
 
     // Describe the chart for screen readers

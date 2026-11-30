@@ -84,6 +84,10 @@ window.renderChoroplethMap = function (data) {
   svg.style.height = 'auto';
   svg.style.display = 'block';
 
+  // On phones the 800-unit map is shrunk to ~40%, so labels are enlarged to stay readable
+  const containerWidth = (svg.parentElement && svg.parentElement.clientWidth) || 800;
+  const labelScale = containerWidth < 550 ? 2.2 : 1;
+
   const yearInput = document.querySelector('#q2Year');
   const userSelect = document.querySelector('#q2Select');
   const year = (yearInput && yearInput.value && !isNaN(+yearInput.value)) ? +yearInput.value : 2021;
@@ -201,12 +205,12 @@ window.renderChoroplethMap = function (data) {
       let labelX = cx;
       let labelY = cy;
       if (code === 'ACT') {
-        labelX = cx + 38;
+        labelX = cx + 38 * labelScale;
         labelY = cy - 4;
         G20.svg('line', {
           x1: cx,
           y1: cy,
-          x2: labelX - 16,
+          x2: labelX - (labelScale === 1 ? 16 : 19 * labelScale),
           y2: labelY,
           stroke: '#1e293b',
           'stroke-width': 1.2,
@@ -225,13 +229,15 @@ window.renderChoroplethMap = function (data) {
         'dominant-baseline': 'central',
         class: 'state-name-label'
       }, labelsGroup);
+      if (labelScale !== 1) stateLabelG.style.strokeWidth = `${3 * labelScale}px`;
+      const fontPx = size => `${size * labelScale}px`;
 
       // Code line
       G20.svg('tspan', {
         x: labelX,
         dy: isPublished ? '-0.5em' : '0',
         'font-weight': 800,
-        'font-size': code === 'ACT' ? '12px' : '14px',
+        'font-size': fontPx(code === 'ACT' ? 12 : 14),
         fill: '#0f172a'
       }, stateLabelG).textContent = code;
 
@@ -241,7 +247,7 @@ window.renderChoroplethMap = function (data) {
           x: labelX,
           dy: '1.25em',
           'font-weight': 700,
-          'font-size': code === 'ACT' ? '11px' : '12px',
+          'font-size': fontPx(code === 'ACT' ? 11 : 12),
           fill: '#0f172a'
         }, stateLabelG).textContent = `${shareVal.toFixed(1)}%`;
       }

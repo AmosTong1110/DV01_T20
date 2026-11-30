@@ -809,6 +809,119 @@ footer span:last-child {
   }
 }
 
+/* Chart 2: stepped colour legend (one swatch + range per bucket) */
+.map-legend-grades {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+}
+
+.legend-grade-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: #334155;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.grade-swatch {
+  display: inline-block;
+  flex: 0 0 auto;
+  width: 18px;
+  height: 13px;
+  border-radius: 3px;
+  border: 1px solid rgba(0, 0, 0, 0.15);
+}
+
+/* ==========================================================================
+   Phones (portrait widths 320-440px, landscape up to ~700px)
+   Tested at the common phone widths: 320, 344, 360, 375, 384, 390, 393,
+   402, 412, 414, 428, 430 and 440px.
+   ========================================================================== */
+@media (max-width: 700px) {
+  /* Each control takes its own full-width row; dropdowns shrink to fit
+     instead of running off the card, and long option names get "…" */
+  .toolbar label {
+    width: 100%;
+    white-space: nowrap;
+  }
+
+  .toolbar select {
+    flex: 1 1 auto;
+    min-width: 0;
+    max-width: 100%;
+    padding-right: 6px;
+    text-overflow: ellipsis;
+  }
+
+  .toolbar input[type="range"] {
+    flex: 1 1 auto;
+    width: auto;
+    min-width: 0;
+  }
+
+  .chart-callout-note {
+    font-size: 14px;
+  }
+
+  /* Map legend: two tidy columns instead of one run-on line */
+  .map-legend-bar {
+    padding: 10px 12px;
+  }
+
+  .map-legend-grades {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px 12px;
+  }
+
+  .map-legend-np-item {
+    grid-column: 1 / -1;
+  }
+
+  .insight {
+    font-size: 17px;
+  }
+}
+
+/* Small phones (iPhone SE 1st gen, Galaxy Fold cover screen, 360px Androids) */
+@media (max-width: 380px) {
+  .explore {
+    padding: 8px 8px;
+  }
+
+  .chart-section {
+    padding: 18px 12px;
+  }
+
+  .question {
+    gap: 8px;
+  }
+
+  .question > span {
+    font-size: 21px;
+  }
+
+  .toolbar {
+    font-size: 17px;
+  }
+
+  .toolbar select {
+    font-size: 16px; /* 16px stops iOS zooming in when the dropdown is tapped */
+  }
+
+  .legend-grade-item {
+    font-size: 12px;
+  }
+
+  .insight {
+    font-size: 16px;
+  }
+}
+
 /* ==========================================================================
    Responsive viewBox charts (all five charts)
    Shell heights are switched off so each SVG sets its own height from its

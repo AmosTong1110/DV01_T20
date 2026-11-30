@@ -69,7 +69,9 @@
 
 @media (max-width: 700px) {
   #q4 .info-wrap { margin-left: 0; }
-  #q4 .info-tip { left: 0; right: auto; }
+  #q4 .info-tip { left: 0; right: auto; max-width: calc(100vw - 48px); }
+  /* Let the year slider fill the row instead of a fixed 160px */
+  #q4 .toolbar input { width: auto; flex: 1 1 auto; min-width: 0; }
 }
 
 /* Play button */

@@ -217,7 +217,7 @@ window.renderScatterPlot = (function () {
       // On mobile, tilt the age-group labels so they don't overlap
       if (isMobile) {
         xAxisGroup.selectAll('.tick text')
-          .style('font-size', '10px')
+          .style('font-size', '13px')
           .attr('text-anchor', 'end')
           .attr('dx', '-0.5em')
           .attr('dy', '0.2em')
@@ -228,12 +228,12 @@ window.renderScatterPlot = (function () {
         .attr('x', (margin.left + width - margin.right) / 2)
         .attr('y', height - 8)
         .attr('text-anchor', 'middle')
-        .style('font-size', isMobile ? '12px' : null)
+        .style('font-size', isMobile ? '14px' : null)
         .text('Age group');
       svg.append('text')
         .attr('transform', `translate(${isMobile ? 12 : 16},${(margin.top + height - margin.bottom) / 2}) rotate(-90)`)
         .attr('text-anchor', 'middle')
-        .style('font-size', isMobile ? '12px' : null)
+        .style('font-size', isMobile ? '14px' : null)
         .text(isMobile ? 'Avg stay (days)' : 'Average stay (days)');
 
       svg.append('path')
@@ -250,7 +250,7 @@ window.renderScatterPlot = (function () {
       key.append('text')
         .attr('x', 38).attr('y', 5)
         .attr('fill', '#e87b45')
-        .style('font-size', isMobile ? '11px' : null)
+        .style('font-size', isMobile ? '13px' : null)
         .text('All road users (average)');
 
       svg.append('g').attr('class', 'dots');
@@ -259,7 +259,7 @@ window.renderScatterPlot = (function () {
         .attr('class', 'longest-label')
         .attr('fill', '#17232e')
         .style('font-weight', 700)
-        .style('font-size', isMobile ? '11px' : null)
+        .style('font-size', isMobile ? '13px' : null)
         .style('stroke', '#fff')
         .style('stroke-width', '4px')
         .style('paint-order', 'stroke');
@@ -290,7 +290,7 @@ window.renderScatterPlot = (function () {
     (rebuild ? yGroup : yGroup.transition(t)).call(yAxis);
     yGroup.select('.domain').remove();
     yGroup.selectAll('.tick line').attr('class', 'grid-line');
-    if (isMobile) yGroup.selectAll('.tick text').style('font-size', '11px');
+    if (isMobile) yGroup.selectAll('.tick text').style('font-size', '13px');
 
     // Dashed comparison line. If the set of age groups changed, jump instead of morphing.
     const line = d3.line().x(row => x(row.age)).y(row => y(row.average));
