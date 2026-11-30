@@ -1,5 +1,5 @@
 const G20 = (window.G20 = window.G20 || {});
-G20.DATA_DIR = 'knime%20data/';
+G20.DATA_DIR = 'data/';
 G20.FILES = {
   line: 'chart1_road_user_by_year.csv',
   map: 'chart2_state_road_user_share.csv',
@@ -38,13 +38,7 @@ G20.parseCSV = function (text) {
 
 G20.loadData = async function () {
   const entries = Object.entries(G20.FILES);
-  const candidates = [
-    G20.DATA_DIR,
-    'knime%20data/',
-    'knime data/',
-    'Knime%20Data/',
-    'Knime Data/'
-  ];
+  const candidates = [G20.DATA_DIR];
 
   async function fetchFile(file) {
     for (const dir of candidates) {

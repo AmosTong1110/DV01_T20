@@ -7,16 +7,16 @@
   <meta name="description"
     content="Group 20 explores Australian road traffic injury hospitalisations from 2011 to 2021.">
   <title>Group 20 | Road injury in Australia</title>
-  <link rel="stylesheet" href="main.css">
-  <link rel="stylesheet" href="chart4.css">
-  <script defer src="https://cdn.jsdelivr.net/npm/d3@7"></script>
-  <script defer src="load_data.js"></script>
-  <script defer src="Chart/multi_line_chart.js"></script>
-  <script defer src="Chart/choropleth_map.js"></script>
-  <script defer src="Chart/stacked_bar_chart.js"></script>
-  <script defer src="Chart/scatter_plot.js"></script>
-  <script defer src="Chart/heat_map.js"></script>
-  <script defer src="main.js"></script>
+  <link rel="stylesheet" href="css/main.css">
+  <link rel="stylesheet" href="css/chart4.css">
+  <script defer src="https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js"></script>
+  <script defer src="js/load_data.js"></script>
+  <script defer src="js/charts/multi_line_chart.js"></script>
+  <script defer src="js/charts/choropleth_map.js"></script>
+  <script defer src="js/charts/stacked_bar_chart.js"></script>
+  <script defer src="js/charts/scatter_plot.js"></script>
+  <script defer src="js/charts/heat_map.js"></script>
+  <script defer src="js/main.js"></script>
 </head>
 
 <body>
@@ -211,7 +211,7 @@
     <p class="eyebrow">READING THE DATA</p>
     <h2>Built from the KNIME outputs</h2>
     <p>These charts use the five supplied CSV files in the
-      <code>Knime Data</code> folder.
+      <code>data</code> folder (exported from the KNIME workflow).
       These are counts, not rates: no population data are included. Additionally, the counts refer to hospital
       separations rather than unique individuals. That means one person may be counted more than once because they have
       multiple separations. NSW (2017) and Victoria (2012) changed their counting rules, so 2011 and 2017 onwards are
